@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Youtube, Edit2, Check, X } from 'lucide-react';
-import { doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { db, doc, handleFirestoreError, onSnapshot, OperationType, serverTimestamp, setDoc, updateDoc } from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 import { getYouTubeEmbedUrl } from '@/src/lib/textUtils';
 import { clampStr } from '@/src/lib/validation';

@@ -3,19 +3,21 @@ import { Send, MessageSquare, Reply, X, Edit2, Trash2, Check } from 'lucide-reac
 import {
   addDoc,
   collection,
+  db,
   deleteDoc,
   doc,
   getDocs,
+  handleFirestoreError,
   limit,
   onSnapshot,
+  OperationType,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
-} from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
+} from '@/src/lib/db';
 import { useAuth } from '@/src/lib/AuthContext';
 import { formatDateET, formatDateKeyET, formatTimeET, toJsDate } from '@/src/lib/dateUtils';
 import { renderMessageRichText } from '@/src/lib/textUtils';

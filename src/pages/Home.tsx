@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Mic, Users, Clapperboard, Radio } from 'lucide-react';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
-import { db } from '@/src/lib/firebase';
+import { collection, db, getDocs, limit, orderBy, query } from '@/src/lib/db';
 import { useAuth } from '@/src/lib/AuthContext';
 import ProjectCard from '@/src/components/projects/ProjectCard';
 import type { Project } from '@/src/types/models';

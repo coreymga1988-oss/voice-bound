@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Plus, Sparkles } from 'lucide-react';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { collection, db, getDocs, handleFirestoreError, limit, OperationType, orderBy, query } from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 import { seedSampleProjects } from '@/src/lib/seedProjects';
 import ProjectCard from '@/src/components/projects/ProjectCard';

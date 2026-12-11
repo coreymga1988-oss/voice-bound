@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Search, X, Loader2 } from 'lucide-react';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
+import { collection, db, getDocs, handleFirestoreError, limit, OperationType, orderBy, query } from '@/src/lib/db';
 import TalentCard from '@/src/components/talent/TalentCard';
 import type { PublicProfile } from '@/src/types/models';
 

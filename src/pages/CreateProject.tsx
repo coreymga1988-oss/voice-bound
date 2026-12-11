@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2, Upload, Loader2 } from 'lucide-react';
-import { collection, doc, increment, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, db, doc, handleFirestoreError, increment, OperationType, serverTimestamp, writeBatch } from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 import { uploadFile } from '@/src/lib/upload';
 import { clampList, clampStr, isValidHttpUrl } from '@/src/lib/validation';

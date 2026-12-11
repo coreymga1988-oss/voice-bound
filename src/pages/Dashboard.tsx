@@ -19,17 +19,22 @@ import {
   ExternalLink,
   CheckCircle2,
 } from 'lucide-react';
-import {
-  EmailAuthProvider,
-  reauthenticateWithCredential,
-  updatePassword,
-  updateProfile,
-  verifyBeforeUpdateEmail,
-} from 'firebase/auth';
-import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { toast } from 'sonner';
-import { auth, db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
-import { formatFirebaseAuthError, useAuth } from '@/src/lib/AuthContext';
+import {
+  collection,
+  db,
+  doc,
+  getDocs,
+  handleFirestoreError,
+  limit,
+  OperationType,
+  orderBy,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+} from '@/src/lib/db';
+import { useAuth } from '@/src/lib/AuthContext';
 import { formatRelativeTime } from '@/src/lib/dateUtils';
 import { clampStr } from '@/src/lib/validation';
 import DeleteAccountDialog from '@/src/components/studio/DeleteAccountDialog';
@@ -43,13 +48,11 @@ export default function Dashboard() {
 
   const {
     isAuthenticated,
-    firebaseUser,
     profile,
     userPrivate,
     pendingEmail,
     openAuthModal,
     refreshProfile,
-    resetPassword,
     logout,
   } = useAuth();
 
@@ -70,10 +73,7 @@ export default function Dashboard() {
   const [confirmingEmail, setConfirmingEmail] = useState(false);
   const [emailCooldown, setEmailCooldown] = useState(0);
 
-  // Account: Firebase Auth login email / password (for email+password accounts)
-  const [currentPasswordForEmail, setCurrentPasswordForEmail] = useState('');
-  const [syncingAuthEmail, setSyncingAuthEmail] = useState(false);
-
+  // Account: Password Change
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -163,10 +163,7 @@ export default function Dashboard() {
     }
   };
 
-  const currentAccountEmail = userPrivate?.email || pendingEmail || firebaseUser?.email || '';
-  const providerIds = firebaseUser?.providerData?.map((p) => p.providerId) || [];
-  const hasPasswordProvider = providerIds.includes('password');
-  const hasGoogleProvider = providerIds.includes('google.com');
+  const currentAccountEmail = userPrivate?.email || pendingEmail || '';
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,9 +181,6 @@ export default function Dashboard() {
         preferredCreditName: cleanCredit,
         updatedAt: serverTimestamp(),
       });
-      if (auth.currentUser) {
-        await updateProfile(auth.currentUser, { displayName: cleanDisplay }).catch(() => {});
-      }
       await refreshProfile();
       toast.success('Display name updated across Press Play.');
     } catch (err) {
@@ -207,16 +201,15 @@ export default function Dashboard() {
       toast.error('Enter a different email address than your current one.');
       return;
     }
-    if (!auth.currentUser) return;
 
     setSendingEmailCode(true);
     try {
-      const token = await auth.currentUser.getIdToken();
       const resp = await fetch('/api/auth/email/send-change-code', {
         method: 'POST',
+        credentials: 'include',
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
+          'X-PressPlay-Client': '1',
         },
         body: JSON.stringify({ newEmail: cleanEmail }),
       });
@@ -242,16 +235,15 @@ export default function Dashboard() {
       toast.error('Enter the 6-digit verification code sent to your new email.');
       return;
     }
-    if (!auth.currentUser) return;
 
     setConfirmingEmail(true);
     try {
-      const token = await auth.currentUser.getIdToken();
       const resp = await fetch('/api/auth/email/confirm-change', {
         method: 'POST',
+        credentials: 'include',
         headers: {
-          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
+          'X-PressPlay-Client': '1',
         },
         body: JSON.stringify({ code: cleaned }),
       });
@@ -260,16 +252,11 @@ export default function Dashboard() {
         throw new Error(data.error || 'Verification failed.');
       }
 
-      await updateDoc(doc(db, 'user_private', profile.uid), {
-        email: clampStr(data.email, 200),
-        updatedAt: serverTimestamp(),
-      });
-
       await refreshProfile();
       setEmailStep('input');
       setEmailCode('');
       setNewEmail('');
-      toast.success(`Email address updated to ${data.email}`);
+      toast.success(`Account email updated to ${data.email}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to update email address.');
     } finally {
@@ -277,36 +264,8 @@ export default function Dashboard() {
     }
   };
 
-  const handleSyncFirebaseAuthEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!auth.currentUser || !auth.currentUser.email) return;
-    if (!currentAccountEmail || currentAccountEmail.toLowerCase() === auth.currentUser.email.toLowerCase()) {
-      toast.error('Your login email already matches your account email.');
-      return;
-    }
-    if (!currentPasswordForEmail) {
-      toast.error('Enter your current password to confirm updating your sign-in email.');
-      return;
-    }
-    setSyncingAuthEmail(true);
-    try {
-      const cred = EmailAuthProvider.credential(auth.currentUser.email, currentPasswordForEmail);
-      await reauthenticateWithCredential(auth.currentUser, cred);
-      await verifyBeforeUpdateEmail(auth.currentUser, currentAccountEmail);
-      setCurrentPasswordForEmail('');
-      toast.success(
-        `Confirmation link sent to ${currentAccountEmail}. Click it to also switch your sign-in email.`
-      );
-    } catch (err) {
-      toast.error(formatFirebaseAuthError(err));
-    } finally {
-      setSyncingAuthEmail(false);
-    }
-  };
-
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth.currentUser || !auth.currentUser.email) return;
     if (newPassword.length < 6) {
       toast.error('New password must be at least 6 characters.');
       return;
@@ -322,36 +281,29 @@ export default function Dashboard() {
 
     setSavingPassword(true);
     try {
-      const cred = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
-      await reauthenticateWithCredential(auth.currentUser, cred);
-      await updatePassword(auth.currentUser, newPassword);
+      const resp = await fetch('/api/auth/password/change', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-PressPlay-Client': '1',
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = (await resp.json()) as { ok?: boolean; error?: string };
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'Could not update password.');
+      }
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       toast.success('Password updated successfully.');
     } catch (err) {
-      toast.error(formatFirebaseAuthError(err));
+      toast.error(err instanceof Error ? err.message : 'Failed to update password.');
     } finally {
       setSavingPassword(false);
     }
   };
-
-  const handleSendPasswordReset = async () => {
-    const target = firebaseUser?.email || currentAccountEmail;
-    if (!target) return;
-    try {
-      await resetPassword(target);
-      toast.success(`Password reset link sent to ${target}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not send reset email.');
-    }
-  };
-
-  const authEmailDiffersFromSiteEmail =
-    hasPasswordProvider &&
-    Boolean(firebaseUser?.email) &&
-    Boolean(currentAccountEmail) &&
-    firebaseUser!.email!.toLowerCase() !== currentAccountEmail.toLowerCase();
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
@@ -629,7 +581,7 @@ export default function Dashboard() {
                     className="w-full px-3.5 py-2.5 rounded-lg bg-secondary border border-border text-sm focus:outline-none focus:border-primary"
                   />
                   <p className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">
-                    We will send a 6-digit verification code to confirm the new address. Future login verification codes will go here.
+                    We will send a 6-digit verification code to confirm your new address. This updates both your login email and verification emails.
                   </p>
                 </div>
                 <button
@@ -688,125 +640,66 @@ export default function Dashboard() {
                 </div>
               </form>
             )}
-
-            {authEmailDiffersFromSiteEmail && (
-              <form onSubmit={handleSyncFirebaseAuthEmail} className="pt-3 border-t border-border space-y-2.5">
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Want to sign in with <span className="text-foreground font-medium">{currentAccountEmail}</span> too? Enter your password to send a Firebase sign-in update link:
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    type="password"
-                    value={currentPasswordForEmail}
-                    onChange={(e) => setCurrentPasswordForEmail(e.target.value)}
-                    placeholder="Current password"
-                    className="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-secondary border border-border text-xs"
-                  />
-                  <button
-                    type="submit"
-                    disabled={syncingAuthEmail}
-                    className="px-4 py-2 rounded-lg border border-primary/40 text-primary text-xs font-medium hover:bg-primary/10 disabled:opacity-40"
-                  >
-                    {syncingAuthEmail ? 'Sending...' : 'Sync Login Email'}
-                  </button>
-                </div>
-              </form>
-            )}
           </div>
 
-          {/* Password & Sign-In Methods */}
+          {/* Password & Security */}
           <div className="neon-card p-6 space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-accent/15 text-accent flex items-center justify-center shrink-0">
                 <KeyRound className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-display text-2xl tracking-wide">Security & Sign-In</h2>
+                <h2 className="font-display text-2xl tracking-wide">Password & Role</h2>
                 <p className="text-xs text-muted-foreground">
-                  Connected:{' '}
-                  <span className="text-foreground font-medium">
-                    {[hasGoogleProvider && 'Google', hasPasswordProvider && 'Email & Password']
-                      .filter(Boolean)
-                      .join(', ') || 'Firebase Account'}
-                  </span>
-                  {' · '}Role: <span className="text-primary capitalize">{profile.role}</span>
+                  Studio Role: <span className="text-primary capitalize">{profile.role}</span>
                 </p>
               </div>
             </div>
 
-            {hasPasswordProvider ? (
-              <form onSubmit={handleChangePassword} className="space-y-3">
+            <form onSubmit={handleChangePassword} className="space-y-3">
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">Current Password</label>
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full px-3.5 py-2 rounded-lg bg-secondary border border-border text-sm"
+                />
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted-foreground block mb-1">Current Password</label>
+                  <label className="text-xs text-muted-foreground block mb-1">New Password</label>
                   <input
                     type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="••••••••"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min 6 characters"
                     className="w-full px-3.5 py-2 rounded-lg bg-secondary border border-border text-sm"
                   />
                 </div>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs text-muted-foreground block mb-1">New Password</label>
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Min 6 characters"
-                      className="w-full px-3.5 py-2 rounded-lg bg-secondary border border-border text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground block mb-1">Confirm Password</label>
-                    <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Repeat new password"
-                      className="w-full px-3.5 py-2 rounded-lg bg-secondary border border-border text-sm"
-                    />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleSendPasswordReset}
-                    className="text-xs text-muted-foreground hover:text-primary"
-                  >
-                    Send password reset email instead
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingPassword}
-                    className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-tech font-bold uppercase tracking-wider hover:opacity-90 disabled:opacity-40"
-                  >
-                    {savingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                    {savingPassword ? 'Updating...' : 'Update Password'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="space-y-3 text-xs text-muted-foreground leading-relaxed">
-                <p>
-                  You sign in using <span className="text-foreground font-medium">Google</span> with a 6-digit Press Play email verification code.
-                </p>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Link
-                    to="/profile/edit"
-                    className="px-4 py-2 rounded-lg border border-border text-foreground hover:border-primary/50 transition-colors"
-                  >
-                    Edit Voice Reels & Bio
-                  </Link>
-                  <Link
-                    to="/studio/profile"
-                    className="px-4 py-2 rounded-lg border border-border text-foreground hover:border-primary/50 transition-colors"
-                  >
-                    Voice Studio Profile
-                  </Link>
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">Confirm Password</label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                    className="w-full px-3.5 py-2 rounded-lg bg-secondary border border-border text-sm"
+                  />
                 </div>
               </div>
-            )}
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={savingPassword}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-tech font-bold uppercase tracking-wider hover:opacity-90 disabled:opacity-40"
+                >
+                  {savingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  {savingPassword ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
           </div>
 
           {/* Session & Account Removal */}
@@ -831,7 +724,7 @@ export default function Dashboard() {
               <div>
                 <h3 className="font-semibold text-sm text-destructive">Delete Account</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Permanently remove your creator profile and private account data.
+                  Permanently remove your creator profile and login account.
                 </p>
               </div>
               <button

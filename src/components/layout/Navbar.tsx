@@ -12,10 +12,9 @@ import {
   Bell,
   Settings,
 } from 'lucide-react';
-import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, db, limit, onSnapshot, query, where } from '@/src/lib/db';
 import Logo from '../Logo';
 import { useAuth } from '@/src/lib/AuthContext';
-import { db } from '@/src/lib/firebase';
 import { cn } from '@/src/lib/utils';
 
 export default function Navbar() {
@@ -25,7 +24,7 @@ export default function Navbar() {
   const menuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, profile, firebaseUser, openAuthModal, logout } = useAuth();
+  const { isAuthenticated, profile, openAuthModal, logout } = useAuth();
 
   useEffect(() => {
     setMobileOpen(false);
@@ -43,13 +42,13 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
-    if (!isAuthenticated || !firebaseUser?.uid) {
+    if (!isAuthenticated || !profile?.uid) {
       setUnreadNotifs(0);
       return;
     }
     const q = query(
       collection(db, 'notifications'),
-      where('recipientUid', '==', firebaseUser.uid),
+      where('recipientUid', '==', profile.uid),
       where('read', '==', false),
       limit(20)
     );
@@ -59,9 +58,9 @@ export default function Navbar() {
       () => setUnreadNotifs(0)
     );
     return unsub;
-  }, [isAuthenticated, firebaseUser?.uid]);
+  }, [isAuthenticated, profile?.uid]);
 
-  const displayName = profile?.displayName || firebaseUser?.displayName || 'Account';
+  const displayName = profile?.displayName || 'Account';
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
@@ -148,7 +147,7 @@ export default function Navbar() {
                       <LayoutDashboard className="w-4 h-4 text-primary" /> Dashboard
                     </Link>
                     <Link
-                      to={`/profile/${firebaseUser?.uid}`}
+                      to={`/profile/${profile?.uid}`}
                       className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-foreground hover:bg-secondary transition-colors"
                     >
                       <User className="w-4 h-4 text-primary" /> Public Profile

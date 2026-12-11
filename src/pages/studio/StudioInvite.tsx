@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Navigate } from 'react-router-dom';
 import { UserPlus, Mail, Copy, Trash2, Check, Loader2 } from 'lucide-react';
-import { addDoc, collection, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, db, deleteDoc, doc, getDocs, handleFirestoreError, limit, OperationType, orderBy, query, serverTimestamp } from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 import { formatRelativeTime } from '@/src/lib/dateUtils';
 import { clampStr } from '@/src/lib/validation';

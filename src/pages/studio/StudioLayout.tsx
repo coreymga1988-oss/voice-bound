@@ -15,8 +15,7 @@ import {
   ShieldAlert,
   Loader2,
 } from 'lucide-react';
-import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
-import { db } from '@/src/lib/firebase';
+import { collection, db, limit, onSnapshot, query, where } from '@/src/lib/db';
 import { useAuth } from '@/src/lib/AuthContext';
 import Logo from '@/src/components/Logo';
 import { usePresenceHeartbeat } from '@/src/components/studio/OnlineIndicator';

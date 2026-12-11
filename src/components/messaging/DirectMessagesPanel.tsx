@@ -14,20 +14,22 @@ import {
 import {
   addDoc,
   collection,
+  db,
   deleteDoc,
   doc,
   getDocs,
+  handleFirestoreError,
   limit,
   onSnapshot,
+  OperationType,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
-} from 'firebase/firestore';
+} from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 import { formatDateET, formatDateKeyET, formatTimeET, toJsDate } from '@/src/lib/dateUtils';
 import { renderMessageRichText } from '@/src/lib/textUtils';

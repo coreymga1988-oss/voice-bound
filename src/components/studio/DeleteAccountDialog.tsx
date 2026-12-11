@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Loader2, Trash2, X } from 'lucide-react';
-import { deleteDoc, doc } from 'firebase/firestore';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 
 export default function DeleteAccountDialog({
@@ -13,7 +11,7 @@ export default function DeleteAccountDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const { profile, logout } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [confirmText, setConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -24,17 +22,21 @@ export default function DeleteAccountDialog({
     if (confirmText !== 'DELETE') return;
     setDeleting(true);
     try {
-      await Promise.allSettled([
-        deleteDoc(doc(db, 'presence', profile.uid)),
-        deleteDoc(doc(db, 'user_private', profile.uid)),
-        deleteDoc(doc(db, 'public_profiles', profile.uid)),
-      ]);
-      await logout();
-      toast.success('Your account profile data has been removed.');
+      const resp = await fetch('/api/account', {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'X-PressPlay-Client': '1' },
+      });
+      if (!resp.ok) {
+        const data = (await resp.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || 'Could not delete account.');
+      }
+      await refreshProfile();
+      toast.success('Your account has been permanently removed.');
       onClose();
       navigate('/');
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `public_profiles/${profile.uid}`);
+      toast.error(err instanceof Error ? err.message : 'Failed to delete account.');
     } finally {
       setDeleting(false);
     }
@@ -59,7 +61,7 @@ export default function DeleteAccountDialog({
         </div>
 
         <p className="text-sm text-muted-foreground leading-relaxed">
-          This permanently deletes your creator profile, studio presence, and private account record. Type{' '}
+          This permanently deletes your creator profile, studio presence, and account login. Type{' '}
           <span className="font-mono font-bold text-destructive">DELETE</span> to confirm.
         </p>
 

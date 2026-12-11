@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Save, Upload, Trash2, Loader2, ExternalLink } from 'lucide-react';
-import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { db, doc, handleFirestoreError, OperationType, serverTimestamp, updateDoc } from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 import { uploadFile } from '@/src/lib/upload';
 import { clampStr } from '@/src/lib/validation';

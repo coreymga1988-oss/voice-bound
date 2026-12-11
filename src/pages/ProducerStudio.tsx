@@ -15,19 +15,21 @@ import {
 import {
   addDoc,
   collection,
+  db,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
+  handleFirestoreError,
   limit,
+  OperationType,
   orderBy,
   query,
   serverTimestamp,
   updateDoc,
   where,
-} from 'firebase/firestore';
+} from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 import { createNotification } from '@/src/lib/notifyUtils';
 import { clampStr } from '@/src/lib/validation';

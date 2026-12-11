@@ -14,16 +14,18 @@ import {
 } from 'lucide-react';
 import {
   collection,
+  db,
   deleteDoc,
   doc,
+  handleFirestoreError,
   limit,
   onSnapshot,
+  OperationType,
   orderBy,
   query,
   updateDoc,
   where,
-} from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
+} from '@/src/lib/db';
 import { useAuth } from '@/src/lib/AuthContext';
 import { formatRelativeTime } from '@/src/lib/dateUtils';
 import type { AppNotification, NotificationType } from '@/src/types/models';

@@ -12,17 +12,19 @@ import {
 } from 'lucide-react';
 import {
   collection,
+  db,
   deleteDoc,
   doc,
   getDocs,
+  handleFirestoreError,
   limit,
+  OperationType,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
-} from 'firebase/firestore';
+} from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 import { clampStr } from '@/src/lib/validation';
 import { OnlineDot, usePresenceMap } from '@/src/components/studio/OnlineIndicator';

@@ -1,5 +1,4 @@
-import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { db, doc, getDoc, handleFirestoreError, OperationType, serverTimestamp, writeBatch } from './db';
 
 export async function seedSampleProjects(ownerUid: string, ownerName: string): Promise<boolean> {
   const sentinelRef = doc(db, 'projects', 'sample_neon_courier');

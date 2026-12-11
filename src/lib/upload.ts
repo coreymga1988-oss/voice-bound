@@ -11,9 +11,11 @@ export async function uploadFile(file: File): Promise<UploadResult> {
   }
   const res = await fetch('/api/upload', {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': file.type || 'application/octet-stream',
       'X-File-Name': encodeURIComponent(file.name),
+      'X-PressPlay-Client': '1',
     },
     body: file,
   });

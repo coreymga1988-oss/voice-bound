@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, limit, onSnapshot, query, serverTimestamp, setDoc } from 'firebase/firestore';
-import { db } from '@/src/lib/firebase';
+import { collection, db, doc, limit, onSnapshot, query, serverTimestamp, setDoc } from '@/src/lib/db';
 import { toJsDate } from '@/src/lib/dateUtils';
 import type { PresenceHeartbeat } from '@/src/types/models';
 

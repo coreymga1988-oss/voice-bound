@@ -1,4 +1,4 @@
-// Validation limits synchronized with firebase-blueprint.json & firestore.rules
+// Validation limits synchronized with Turso server validation rules
 export const ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 
 export function clampStr(val: string | undefined | null, maxLen: number): string {

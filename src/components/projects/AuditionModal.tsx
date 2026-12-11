@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { X, Upload, Mic, Loader2, Link2 } from 'lucide-react';
-import { collection, doc, increment, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, db, doc, handleFirestoreError, increment, OperationType, serverTimestamp, writeBatch } from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { uploadFile, formatFileSize } from '@/src/lib/upload';
 import { clampStr, isValidHttpUrl } from '@/src/lib/validation';
 import { createNotification } from '@/src/lib/notifyUtils';

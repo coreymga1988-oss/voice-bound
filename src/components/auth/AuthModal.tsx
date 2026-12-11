@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Mail, Lock, User, Loader2, ArrowRight, AlertCircle } from 'lucide-react';
+import { X, Mail, Lock, User, Loader2, ArrowRight, AlertCircle, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/src/lib/AuthContext';
 import Logo from '@/src/components/Logo';
@@ -12,26 +12,30 @@ export default function AuthModal() {
     authError,
     closeAuthModal,
     clearAuthError,
-    loginWithGoogle,
     loginWithEmail,
     registerWithEmail,
-    resetPassword,
+    requestPasswordReset,
+    confirmPasswordReset,
   } = useAuth();
 
   const [mode, setMode] = useState<AuthMode>('signin');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [resetStep, setResetStep] = useState<'email' | 'code'>('email');
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [localError, setLocalError] = useState('');
 
   useEffect(() => {
     if (!authModalOpen) {
       setLocalError('');
       setPassword('');
+      setResetCode('');
+      setNewPassword('');
+      setResetStep('email');
       setSubmitting(false);
-      setGoogleLoading(false);
     }
   }, [authModalOpen]);
 
@@ -42,6 +46,9 @@ export default function AuthModal() {
   const switchMode = (next: AuthMode) => {
     setMode(next);
     setLocalError('');
+    setResetStep('email');
+    setResetCode('');
+    setNewPassword('');
     clearAuthError();
   };
 
@@ -59,11 +66,27 @@ export default function AuthModal() {
     if (mode === 'reset') {
       setSubmitting(true);
       try {
-        await resetPassword(cleanEmail);
-        toast.success('Password reset link sent to your email.');
-        switchMode('signin');
+        if (resetStep === 'email') {
+          await requestPasswordReset(cleanEmail);
+          toast.success('If an account exists for that email, a 6-digit reset code was sent.');
+          setResetStep('code');
+        } else {
+          if (!/^\d{6}$/.test(resetCode.trim())) {
+            setLocalError('Enter the 6-digit code from your email.');
+            setSubmitting(false);
+            return;
+          }
+          if (newPassword.length < 6) {
+            setLocalError('New password must be at least 6 characters.');
+            setSubmitting(false);
+            return;
+          }
+          await confirmPasswordReset(cleanEmail, resetCode.trim(), newPassword);
+          toast.success('Password updated! You can now sign in.');
+          switchMode('signin');
+        }
       } catch (err) {
-        setLocalError(err instanceof Error ? err.message : 'Could not send reset email.');
+        setLocalError(err instanceof Error ? err.message : 'Password reset failed.');
       } finally {
         setSubmitting(false);
       }
@@ -91,19 +114,6 @@ export default function AuthModal() {
       setLocalError(err instanceof Error ? err.message : 'Sign-in failed.');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleGoogle = async () => {
-    setLocalError('');
-    clearAuthError();
-    setGoogleLoading(true);
-    try {
-      await loginWithGoogle();
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Google sign-in failed.');
-    } finally {
-      setGoogleLoading(false);
     }
   };
 
@@ -206,6 +216,40 @@ export default function AuthModal() {
             </div>
           </div>
 
+          {mode === 'reset' && resetStep === 'code' && (
+            <>
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">6-Digit Reset Code</label>
+                <div className="relative">
+                  <ShieldCheck className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="123456"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-lg bg-secondary border border-border font-mono text-sm tracking-[0.25em] focus:outline-none focus:border-primary"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">New Password</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min 6 characters"
+                    autoComplete="new-password"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-lg bg-secondary border border-border text-sm focus:outline-none focus:border-primary"
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
           {mode !== 'reset' && (
             <div>
               <div className="flex items-center justify-between mb-1">
@@ -236,7 +280,7 @@ export default function AuthModal() {
 
           <button
             type="submit"
-            disabled={submitting || googleLoading}
+            disabled={submitting}
             className="w-full py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-tech text-xs font-bold uppercase tracking-widest hover:opacity-90 disabled:opacity-40 transition-opacity flex items-center justify-center gap-2"
           >
             {submitting ? (
@@ -249,16 +293,20 @@ export default function AuthModal() {
                 ? 'Creating Account...'
                 : 'Create Account'
               : mode === 'reset'
-                ? submitting
-                  ? 'Sending Link...'
-                  : 'Send Reset Link'
+                ? resetStep === 'email'
+                  ? submitting
+                    ? 'Sending Code...'
+                    : 'Send 6-Digit Reset Code'
+                  : submitting
+                    ? 'Resetting...'
+                    : 'Set New Password'
                 : submitting
                   ? 'Signing In...'
                   : 'Sign In'}
           </button>
         </form>
 
-        {mode === 'reset' ? (
+        {mode === 'reset' && (
           <button
             type="button"
             onClick={() => switchMode('signin')}
@@ -266,48 +314,11 @@ export default function AuthModal() {
           >
             ← Back to Sign In
           </button>
-        ) : (
-          <>
-            <div className="relative flex items-center py-1">
-              <div className="flex-grow border-t border-border" />
-              <span className="shrink mx-3 font-tech text-[10px] uppercase tracking-widest text-muted-foreground">
-                or
-              </span>
-              <div className="flex-grow border-t border-border" />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleGoogle}
-              disabled={googleLoading || submitting}
-              className="w-full py-2.5 px-4 rounded-xl border border-border bg-secondary/70 hover:border-primary/50 hover:bg-secondary text-foreground text-xs font-medium transition-colors flex items-center justify-center gap-2.5 disabled:opacity-40"
-            >
-              {googleLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin text-primary" />
-              ) : (
-                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.04c1.9 0 3.59.65 4.92 1.93l3.68-3.68C18.37 1.19 15.42 0 12 0 7.31 0 3.26 2.69 1.29 6.61l4.29 3.33C6.59 6.99 9.07 5.04 12 5.04z"
-                  />
-                  <path
-                    fill="#4285F4"
-                    d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.51h6.47c-.28 1.49-1.12 2.75-2.38 3.6l3.85 2.99c2.25-2.08 3.55-5.14 3.55-8.83z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.58 14.06c-.24-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29L1.29 6.15A11.97 11.97 0 0 0 0 11.77c0 1.93.46 3.75 1.29 5.36l4.29-3.07z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23.54c3.24 0 5.96-1.07 7.94-2.9l-3.85-2.99c-1.07.72-2.44 1.15-4.09 1.15-2.93 0-5.41-1.95-6.42-4.61l-4.29 3.07C3.26 20.85 7.31 23.54 12 23.54z"
-                  />
-                </svg>
-              )}
-              <span>Continue with Google</span>
-            </button>
-          </>
         )}
+
+        <p className="text-[11px] text-center text-muted-foreground pt-1 leading-relaxed">
+          All logins are protected by a 6-digit email verification code sent via Brevo.
+        </p>
       </div>
     </div>
   );

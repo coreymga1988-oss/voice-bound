@@ -1,5 +1,4 @@
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { addDoc, collection, db, handleFirestoreError, OperationType, serverTimestamp } from './db';
 import { clampStr } from './validation';
 import type { NotificationType } from '@/src/types/models';
 

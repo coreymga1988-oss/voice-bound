@@ -15,17 +15,19 @@ import {
 import {
   addDoc,
   collection,
+  db,
   deleteDoc,
   doc,
   getDocs,
+  handleFirestoreError,
   limit,
+  OperationType,
   orderBy,
   query,
   serverTimestamp,
   updateDoc,
-} from 'firebase/firestore';
+} from '@/src/lib/db';
 import { toast } from 'sonner';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { useAuth } from '@/src/lib/AuthContext';
 import { formatShortDateET, isDeadlinePast } from '@/src/lib/dateUtils';
 import { uploadFile } from '@/src/lib/upload';

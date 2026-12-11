@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Clock, Users, Mic, ExternalLink, Loader2, Clapperboard, Radio } from 'lucide-react';
-import { collection, doc, getDoc, getDocs, limit, query } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
+import { collection, db, doc, getDoc, getDocs, handleFirestoreError, limit, OperationType, query } from '@/src/lib/db';
 import { useAuth } from '@/src/lib/AuthContext';
 import { formatRelativeTime, formatShortDateET, toJsDate } from '@/src/lib/dateUtils';
 import RoleCard from '@/src/components/projects/RoleCard';
