@@ -30,7 +30,7 @@ export default function StudioLayout() {
     isAdmin,
     isBanned,
     banReason,
-    loginWithGoogle,
+    openAuthModal,
     logout,
   } = useAuth();
   const location = useLocation();
@@ -79,10 +79,10 @@ export default function StudioLayout() {
               Access studio announcements, cast line trackers, team chat, direct messages, and live premiere screenings.
             </p>
             <button
-              onClick={loginWithGoogle}
+              onClick={openAuthModal}
               className="w-full py-3 px-4 rounded-lg bg-primary text-primary-foreground font-tech text-xs font-bold uppercase tracking-widest hover:opacity-90 transition-opacity"
             >
-              Sign In with Google
+              Sign In / Create Account
             </button>
             <Link to="/" className="block text-xs text-muted-foreground hover:text-primary pt-2">
               ← Back to Home

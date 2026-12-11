@@ -1,8 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
+  createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
+  updateProfile,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
@@ -32,9 +38,43 @@ export interface SendOtpResponse {
   sent?: boolean;
   verified?: boolean;
   delivery?: 'email';
+  email?: string;
   expiresInMinutes?: number;
   error?: string;
   waitSeconds?: number;
+}
+
+export function formatFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Google Sign-In requires adding "${host}" to Firebase Console → Authentication → Settings → Authorized domains. You can also sign in with Email & Password below.`;
+    case 'auth/popup-blocked':
+      return 'Browser blocked the Google sign-in popup. Please allow popups or sign in with Email & Password.';
+    case 'auth/popup-closed-by-user':
+      return 'Sign-in window was closed before finishing.';
+    case 'auth/operation-not-allowed':
+      return 'This sign-in provider is not enabled yet in Firebase Console → Authentication → Sign-in method.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Invalid email or password. Please check your credentials and try again.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Switch to Sign In instead.';
+    case 'auth/weak-password':
+      return 'Password must be at least 6 characters.';
+    case 'auth/too-many-requests':
+      return 'Too many sign-in attempts. Please wait a moment before trying again.';
+    default:
+      return err instanceof Error ? err.message : 'Authentication failed. Please try again.';
+  }
 }
 
 interface AuthContextValue {
@@ -48,7 +88,15 @@ interface AuthContextValue {
   isAdmin: boolean;
   isBanned: boolean;
   banReason: string | null;
+  authModalOpen: boolean;
+  authError: string | null;
+  openAuthModal: () => void;
+  closeAuthModal: () => void;
+  clearAuthError: () => void;
   loginWithGoogle: () => Promise<void>;
+  loginWithEmail: (email: string, password: string) => Promise<void>;
+  registerWithEmail: (displayName: string, email: string, password: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   sendOtpCode: () => Promise<SendOtpResponse>;
   verifyOtpCode: (code: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -63,8 +111,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [userPrivate, setUserPrivate] = useState<UserPrivate | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [otpVerified, setOtpVerified] = useState(false);
+  const [pendingEmailState, setPendingEmailState] = useState('');
   const [isBanned, setIsBanned] = useState(false);
   const [banReason, setBanReason] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const syncUserDocs = useCallback(async (fbUser: FirebaseUser) => {
     const uid = fbUser.uid;
@@ -191,22 +242,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       if (!resp.ok) {
         setOtpVerified(false);
+        setPendingEmailState(fbUser.email || '');
         return false;
       }
-      const data = (await resp.json()) as { verified?: boolean };
+      const data = (await resp.json()) as { verified?: boolean; email?: string };
       const isVerified = Boolean(data.verified);
+      setPendingEmailState(data.email || fbUser.email || '');
       setOtpVerified(isVerified);
       return isVerified;
     } catch {
       setOtpVerified(false);
+      setPendingEmailState(fbUser.email || '');
       return false;
     }
   }, []);
 
   useEffect(() => {
+    getRedirectResult(auth).catch((err) => {
+      const msg = formatFirebaseAuthError(err);
+      setAuthError(msg);
+      setAuthModalOpen(true);
+    });
+
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
       if (fbUser) {
+        setAuthModalOpen(false);
+        setAuthError(null);
         const verified = await checkOtpStatus(fbUser);
         if (verified) {
           try {
@@ -220,6 +282,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else {
         setOtpVerified(false);
+        setPendingEmailState('');
         setProfile(null);
         setUserPrivate(null);
         setIsBanned(false);
@@ -230,13 +293,88 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsub();
   }, [checkOtpStatus, syncUserDocs]);
 
+  const openAuthModal = useCallback(() => {
+    setAuthError(null);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+    setAuthError(null);
+  }, []);
+
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
+
   const loginWithGoogle = useCallback(async () => {
-    await signInWithPopup(auth, googleProvider);
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          const msg = formatFirebaseAuthError(redirectErr);
+          setAuthError(msg);
+          throw new Error(msg);
+        }
+      }
+      const msg = formatFirebaseAuthError(err);
+      setAuthError(msg);
+      throw new Error(msg);
+    }
+  }, []);
+
+  const loginWithEmail = useCallback(async (email: string, password: string) => {
+    setAuthError(null);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+    } catch (err) {
+      const msg = formatFirebaseAuthError(err);
+      setAuthError(msg);
+      throw new Error(msg);
+    }
+  }, []);
+
+  const registerWithEmail = useCallback(
+    async (displayName: string, email: string, password: string) => {
+      setAuthError(null);
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const cleanName = clampStr(displayName, 80);
+        if (cleanName) {
+          await updateProfile(cred.user, { displayName: cleanName });
+        }
+      } catch (err) {
+        const msg = formatFirebaseAuthError(err);
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+    },
+    []
+  );
+
+  const resetPassword = useCallback(async (email: string) => {
+    setAuthError(null);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+    } catch (err) {
+      const msg = formatFirebaseAuthError(err);
+      setAuthError(msg);
+      throw new Error(msg);
+    }
   }, []);
 
   const sendOtpCode = useCallback(async (): Promise<SendOtpResponse> => {
     const fbUser = auth.currentUser;
-    if (!fbUser) throw new Error('Sign in with Google first');
+    if (!fbUser) throw new Error('Sign in first');
     const token = await fbUser.getIdToken();
     const resp = await fetch('/api/auth/otp/send', {
       method: 'POST',
@@ -246,6 +384,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!resp.ok) {
       throw new Error(data.error || 'Could not send verification code');
     }
+    if (data.email) {
+      setPendingEmailState(data.email);
+    }
     if (data.verified) {
       setOtpVerified(true);
       await syncUserDocs(fbUser);
@@ -253,25 +394,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return data;
   }, [syncUserDocs]);
 
-  const verifyOtpCode = useCallback(async (code: string) => {
-    const fbUser = auth.currentUser;
-    if (!fbUser) throw new Error('Sign in with Google first');
-    const token = await fbUser.getIdToken();
-    const resp = await fetch('/api/auth/otp/verify', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ code }),
-    });
-    const data = (await resp.json()) as { verified?: boolean; error?: string };
-    if (!resp.ok || !data.verified) {
-      throw new Error(data.error || 'Verification failed');
-    }
-    setOtpVerified(true);
-    await syncUserDocs(fbUser);
-  }, [syncUserDocs]);
+  const verifyOtpCode = useCallback(
+    async (code: string) => {
+      const fbUser = auth.currentUser;
+      if (!fbUser) throw new Error('Sign in first');
+      const token = await fbUser.getIdToken();
+      const resp = await fetch('/api/auth/otp/verify', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ code }),
+      });
+      const data = (await resp.json()) as { verified?: boolean; email?: string; error?: string };
+      if (!resp.ok || !data.verified) {
+        throw new Error(data.error || 'Verification failed');
+      }
+      if (data.email) {
+        setPendingEmailState(data.email);
+      }
+      setOtpVerified(true);
+      await syncUserDocs(fbUser);
+    },
+    [syncUserDocs]
+  );
 
   const logout = useCallback(async () => {
     const fbUser = auth.currentUser;
@@ -287,6 +434,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
     setOtpVerified(false);
+    setPendingEmailState('');
     setProfile(null);
     setUserPrivate(null);
     await signOut(auth);
@@ -302,7 +450,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const isAdmin =
     isAuthenticated &&
-    (Boolean(firebaseUser?.emailVerified && firebaseUser?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) ||
+    (Boolean(
+      firebaseUser?.emailVerified &&
+        firebaseUser?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
+    ) ||
       userPrivate?.role === 'admin' ||
       profile?.role === 'admin');
 
@@ -315,11 +466,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         authReady,
         isAuthenticated,
         pendingVerification,
-        pendingEmail: firebaseUser?.email || '',
+        pendingEmail: pendingEmailState || userPrivate?.email || firebaseUser?.email || '',
         isAdmin,
         isBanned,
         banReason,
+        authModalOpen,
+        authError,
+        openAuthModal,
+        closeAuthModal,
+        clearAuthError,
         loginWithGoogle,
+        loginWithEmail,
+        registerWithEmail,
+        resetPassword,
         sendOtpCode,
         verifyOtpCode,
         logout,

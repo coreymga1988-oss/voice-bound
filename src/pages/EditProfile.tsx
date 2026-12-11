@@ -12,7 +12,7 @@ type TagField = 'skills' | 'voiceTags' | 'equipment' | 'interests';
 
 export default function EditProfile() {
   const navigate = useNavigate();
-  const { isAuthenticated, profile, refreshProfile, loginWithGoogle } = useAuth();
+  const { isAuthenticated, profile, refreshProfile, openAuthModal } = useAuth();
   const [saving, setSaving] = useState(false);
 
   const [displayName, setDisplayName] = useState('');
@@ -70,8 +70,8 @@ export default function EditProfile() {
     return (
       <div className="max-w-xl mx-auto px-4 py-24 text-center space-y-4">
         <h1 className="font-display text-4xl">Sign In To Edit Your Profile</h1>
-        <button onClick={loginWithGoogle} className="px-6 py-2.5 rounded-lg bg-primary text-primary-foreground font-tech text-xs font-bold uppercase tracking-widest">
-          Sign In with Google
+        <button onClick={openAuthModal} className="px-6 py-2.5 rounded-lg bg-primary text-primary-foreground font-tech text-xs font-bold uppercase tracking-widest">
+          Sign In / Create Account
         </button>
       </div>
     );

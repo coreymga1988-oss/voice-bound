@@ -21,7 +21,7 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn();
     }
 
     function isValidId(id) {
@@ -29,8 +29,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'coreym.ga1988@gmail.com' ||
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'coreym.ga1988@gmail.com') ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -375,7 +375,7 @@ service cloud.firestore {
         uid == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        (incoming().role == 'user' || (incoming().role == 'admin' && request.auth.token.email == 'coreym.ga1988@gmail.com'));
+        (incoming().role == 'user' || (incoming().role == 'admin' && request.auth.token.email_verified == true && request.auth.token.email == 'coreym.ga1988@gmail.com'));
       allow update: if isValidId(uid) &&
         isVerifiedUser() &&
         isValidPublicProfile(incoming()) &&
@@ -408,7 +408,7 @@ service cloud.firestore {
         incoming().banned == false &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        (incoming().role == 'user' || (incoming().role == 'admin' && request.auth.token.email == 'coreym.ga1988@gmail.com'));
+        (incoming().role == 'user' || (incoming().role == 'admin' && request.auth.token.email_verified == true && request.auth.token.email == 'coreym.ga1988@gmail.com'));
       allow update: if isValidId(uid) &&
         isVerifiedUser() &&
         isValidUserPrivate(incoming()) &&
@@ -418,10 +418,9 @@ service cloud.firestore {
           isAdmin() ||
           (
             uid == request.auth.uid &&
-            incoming().email == existing().email &&
             incoming().role == existing().role &&
             incoming().banned == existing().banned &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['ageVerified', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['email', 'ageVerified', 'updatedAt'])
           )
         );
       allow delete: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && uid == request.auth.uid));
@@ -450,8 +449,8 @@ service cloud.firestore {
 
     // Studio invites
     match /invites/{inviteId} {
-      allow get: if isValidId(inviteId) && isVerifiedUser() && (isAdmin() || existing().email == request.auth.token.email);
-      allow list: if isVerifiedUser() && (isAdmin() || existing().email == request.auth.token.email);
+      allow get: if isValidId(inviteId) && isSignedIn() && (isAdmin() || (request.auth.token.email_verified == true && existing().email == request.auth.token.email));
+      allow list: if isSignedIn() && (isAdmin() || (request.auth.token.email_verified == true && existing().email == request.auth.token.email));
       allow create: if isValidId(inviteId) && isAdmin() &&
         incoming().keys().hasAll(['email', 'role', 'invitedByUid', 'status', 'createdAt']) &&
         incoming().keys().hasOnly(['email', 'role', 'invitedByUid', 'invitedByName', 'status', 'createdAt']) &&
@@ -460,9 +459,10 @@ service cloud.firestore {
         incoming().invitedByUid == request.auth.uid &&
         incoming().status == 'pending' &&
         incoming().createdAt == request.time;
-      allow update: if isValidId(inviteId) && isVerifiedUser() && (
+      allow update: if isValidId(inviteId) && isSignedIn() && (
         isAdmin() ||
         (
+          request.auth.token.email_verified == true &&
           existing().email == request.auth.token.email &&
           incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
           incoming().status == 'accepted'

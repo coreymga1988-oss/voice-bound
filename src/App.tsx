@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { AuthProvider } from '@/src/lib/AuthContext';
 import AppLayout from '@/src/components/layout/AppLayout';
+import AuthModal from '@/src/components/auth/AuthModal';
 import EmailOtpModal from '@/src/components/auth/EmailOtpModal';
 
 // Public & Marketplace Pages
@@ -66,6 +67,7 @@ export default function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <AuthModal />
           <EmailOtpModal />
           <Toaster
             theme="dark"

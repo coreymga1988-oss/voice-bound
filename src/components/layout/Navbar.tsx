@@ -10,6 +10,7 @@ import {
   Clapperboard,
   LayoutDashboard,
   Bell,
+  Settings,
 } from 'lucide-react';
 import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
 import Logo from '../Logo';
@@ -24,7 +25,7 @@ export default function Navbar() {
   const menuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, profile, firebaseUser, loginWithGoogle, logout } = useAuth();
+  const { isAuthenticated, profile, firebaseUser, openAuthModal, logout } = useAuth();
 
   useEffect(() => {
     setMobileOpen(false);
@@ -153,6 +154,12 @@ export default function Navbar() {
                       <User className="w-4 h-4 text-primary" /> Public Profile
                     </Link>
                     <Link
+                      to="/dashboard?tab=account"
+                      className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-foreground hover:bg-secondary transition-colors"
+                    >
+                      <Settings className="w-4 h-4 text-primary" /> Manage Account
+                    </Link>
+                    <Link
                       to="/profile/edit"
                       className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-foreground hover:bg-secondary transition-colors"
                     >
@@ -186,7 +193,7 @@ export default function Navbar() {
             </div>
           ) : (
             <button
-              onClick={loginWithGoogle}
+              onClick={openAuthModal}
               className="hidden md:inline-flex items-center px-4 py-2 rounded-lg bg-primary text-primary-foreground font-tech text-[0.7rem] font-bold uppercase tracking-[0.14em] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
             >
               Sign In
@@ -225,6 +232,9 @@ export default function Navbar() {
               <Link to="/messages" className="block px-3 py-2.5 rounded-lg text-sm font-medium text-foreground hover:bg-secondary">
                 Messages
               </Link>
+              <Link to="/dashboard?tab=account" className="block px-3 py-2.5 rounded-lg text-sm font-medium text-foreground hover:bg-secondary">
+                Manage Account
+              </Link>
               <Link to="/profile/edit" className="block px-3 py-2.5 rounded-lg text-sm font-medium text-foreground hover:bg-secondary">
                 Edit Profile
               </Link>
@@ -237,10 +247,10 @@ export default function Navbar() {
             </>
           ) : (
             <button
-              onClick={loginWithGoogle}
+              onClick={openAuthModal}
               className="w-full mt-2 px-4 py-2.5 rounded-lg bg-primary text-primary-foreground font-tech text-xs font-bold uppercase tracking-wider"
             >
-              Sign In with Google
+              Sign In / Create Account
             </button>
           )}
         </div>

@@ -71,16 +71,22 @@ export default function StudioProfile() {
             <span className="eyebrow">Member Identity</span>
             <h1 className="font-display text-4xl tracking-wide mt-1">Studio Profile</h1>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Link
               to={`/profile/${profile.uid}`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border text-xs hover:border-primary/50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border text-xs hover:border-primary/50 whitespace-nowrap"
             >
               Public Profile <ExternalLink className="w-3.5 h-3.5" />
             </Link>
             <Link
+              to="/dashboard?tab=account"
+              className="px-3.5 py-2 rounded-lg border border-primary/40 text-primary text-xs hover:bg-primary/10 whitespace-nowrap"
+            >
+              Manage Account
+            </Link>
+            <Link
               to="/profile/edit"
-              className="px-3.5 py-2 rounded-lg bg-secondary border border-border text-xs hover:border-primary/50"
+              className="px-3.5 py-2 rounded-lg bg-secondary border border-border text-xs hover:border-primary/50 whitespace-nowrap"
             >
               Marketplace Settings
             </Link>

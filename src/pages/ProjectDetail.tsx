@@ -11,7 +11,7 @@ import type { Project, Role } from '@/src/types/models';
 
 export default function ProjectDetail() {
   const { id = '' } = useParams();
-  const { isAuthenticated, profile, isAdmin, loginWithGoogle } = useAuth();
+  const { isAuthenticated, profile, isAdmin, openAuthModal } = useAuth();
   const [project, setProject] = useState<Project | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
@@ -147,7 +147,7 @@ export default function ProjectDetail() {
                     isOwner={isOwner}
                     isSignedIn={isAuthenticated}
                     onAudition={() => setAuditionRole(role)}
-                    onSignIn={loginWithGoogle}
+                    onSignIn={openAuthModal}
                   />
                 ))}
               </div>

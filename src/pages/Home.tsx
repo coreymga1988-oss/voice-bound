@@ -26,7 +26,7 @@ const PILLARS = [
 ];
 
 export default function Home() {
-  const { isAuthenticated, loginWithGoogle } = useAuth();
+  const { isAuthenticated, openAuthModal } = useAuth();
   const [featuredProjects, setFeaturedProjects] = useState<Project[]>([]);
 
   useEffect(() => {
@@ -75,7 +75,7 @@ export default function Home() {
                 </Link>
               ) : (
                 <button
-                  onClick={loginWithGoogle}
+                  onClick={openAuthModal}
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-primary font-tech text-xs uppercase tracking-widest hover:underline whitespace-nowrap"
                 >
                   Sign In to Studio <ArrowRight className="w-4 h-4" />

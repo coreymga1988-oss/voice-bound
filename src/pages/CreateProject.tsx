@@ -50,7 +50,7 @@ interface DraftRole {
 
 export default function CreateProject() {
   const navigate = useNavigate();
-  const { isAuthenticated, profile, loginWithGoogle } = useAuth();
+  const { isAuthenticated, profile, openAuthModal } = useAuth();
   const [saving, setSaving] = useState(false);
 
   const [title, setTitle] = useState('');
@@ -85,12 +85,12 @@ export default function CreateProject() {
     return (
       <div className="max-w-xl mx-auto px-4 py-24 text-center space-y-4">
         <h1 className="font-display text-4xl">Sign In To Post A Casting Call</h1>
-        <p className="text-sm text-muted-foreground">Create an account with Google to launch projects and review auditions.</p>
+        <p className="text-sm text-muted-foreground">Sign in or create an account to launch projects and review auditions.</p>
         <button
-          onClick={loginWithGoogle}
+          onClick={openAuthModal}
           className="px-6 py-2.5 rounded-lg bg-primary text-primary-foreground font-tech text-xs font-bold uppercase tracking-widest"
         >
-          Sign In with Google
+          Sign In / Create Account
         </button>
       </div>
     );
