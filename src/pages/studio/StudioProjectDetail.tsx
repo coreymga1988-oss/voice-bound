@@ -37,12 +37,16 @@ import { formatRelativeTime, formatShortDateET, isDeadlinePast } from '@/src/lib
 import { createNotification } from '@/src/lib/notifyUtils';
 import { formatFileSize, uploadFile } from '@/src/lib/upload';
 import { clampStr } from '@/src/lib/validation';
+import RoleCard from '@/src/components/projects/RoleCard';
+import AuditionModal from '@/src/components/projects/AuditionModal';
 import type {
+  Audition,
   CastRole,
   LineSubmission,
   ProductionMaterial,
   Project,
   PublicProfile,
+  Role,
   TrackerStatus,
 } from '@/src/types/models';
 
@@ -79,12 +83,15 @@ export default function StudioProjectDetail() {
   const { profile, isAdmin, authReady } = useAuth();
 
   const [project, setProject] = useState<Project | null>(null);
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [myAuditions, setMyAuditions] = useState<Audition[]>([]);
+  const [auditionRole, setAuditionRole] = useState<Role | null>(null);
   const [materials, setMaterials] = useState<ProductionMaterial[]>([]);
   const [castRoles, setCastRoles] = useState<CastRole[]>([]);
   const [submissions, setSubmissions] = useState<LineSubmission[]>([]);
   const [studioUsers, setStudioUsers] = useState<PublicProfile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'materials' | 'cast' | 'submissions' | 'tracker'>('materials');
+  const [activeTab, setActiveTab] = useState<'materials' | 'auditions' | 'cast' | 'submissions' | 'tracker'>('materials');
 
   // Materials upload form
   const [matDesc, setMatDesc] = useState('');
@@ -127,17 +134,30 @@ export default function StudioProjectDetail() {
             limit(50)
           );
 
-      const [matSnap, castSnap, subSnap, usersSnap] = await Promise.all([
+      const [matSnap, castSnap, subSnap, usersSnap, rolesSnap, myAudsSnap] = await Promise.all([
         getDocs(query(collection(db, 'projects', projectId, 'materials'), orderBy('createdAt', 'desc'), limit(60))),
         getDocs(query(collection(db, 'projects', projectId, 'cast_roles'), orderBy('createdAt', 'asc'), limit(100))),
         getDocs(submissionsQuery),
         getDocs(query(collection(db, 'public_profiles'), limit(100))),
+        getDocs(query(collection(db, 'projects', projectId, 'roles'), limit(50))),
+        getDocs(
+          query(
+            collection(db, 'auditions'),
+            where('projectId', '==', projectId),
+            where('applicantUid', '==', profile.uid),
+            limit(50)
+          )
+        ).catch(() => null),
       ]);
 
       setMaterials(matSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ProductionMaterial, 'id'>) })));
       setCastRoles(castSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CastRole, 'id'>) })));
       setSubmissions(subSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LineSubmission, 'id'>) })));
       setStudioUsers(usersSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PublicProfile, 'id'>) })));
+      setRoles(rolesSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Role, 'id'>) })));
+      setMyAuditions(
+        myAudsSnap ? myAudsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Audition, 'id'>) })) : []
+      );
     } catch (err) {
       handleFirestoreError(err, OperationType.GET, `projects/${projectId}`);
     } finally {
@@ -442,8 +462,9 @@ export default function StudioProjectDetail() {
         <div className="flex gap-1 p-1 rounded-xl bg-secondary/60 border border-border overflow-x-auto">
           {[
             { id: 'materials', label: `Materials (${materials.length})`, icon: FileText },
+            { id: 'auditions', label: `Casting & Auditions (${roles.filter((r) => r.status === 'open').length} Open)`, icon: Mic },
             { id: 'cast', label: `Cast (${castRoles.length})`, icon: Users },
-            { id: 'submissions', label: `Submissions (${submissions.length})`, icon: Mic },
+            { id: 'submissions', label: `Line Takes (${submissions.length})`, icon: Upload },
             ...(isManager ? [{ id: 'tracker', label: 'Tracker', icon: CheckSquare }] : []),
           ].map((t) => (
             <button
@@ -457,6 +478,59 @@ export default function StudioProjectDetail() {
             </button>
           ))}
         </div>
+
+        {/* Tab: Casting & Auditions */}
+        {activeTab === 'auditions' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl tracking-wide">Open Casting Roles</h2>
+                <p className="text-xs text-muted-foreground">
+                  Review character breakdowns and submit your audio audition directly.
+                </p>
+              </div>
+              {isManager && (
+                <Link
+                  to={`/producer/${project.id}?tab=roles`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
+                >
+                  <Plus className="w-4 h-4" /> Add / Manage Roles
+                </Link>
+              )}
+            </div>
+
+            {roles.length === 0 ? (
+              <div className="neon-card p-10 text-center space-y-3">
+                <p className="text-sm text-muted-foreground">No casting roles posted on this project yet.</p>
+                {isManager && (
+                  <Link
+                    to={`/producer/${project.id}?tab=roles`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
+                  >
+                    <Plus className="w-4 h-4" /> Add Casting Roles
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {roles.map((role) => {
+                  const myAud = myAuditions.find((a) => a.roleId === role.id);
+                  return (
+                    <RoleCard
+                      key={role.id}
+                      role={role}
+                      isOwner={isManager}
+                      isSignedIn={Boolean(profile)}
+                      myAudition={myAud}
+                      onAudition={() => setAuditionRole(role)}
+                      onSignIn={() => {}}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Tab 1: Materials */}
         {activeTab === 'materials' && (
@@ -825,6 +899,16 @@ export default function StudioProjectDetail() {
           </div>
         )}
       </div>
+
+      {auditionRole && profile && (
+        <AuditionModal
+          role={auditionRole}
+          project={project}
+          profile={profile}
+          onClose={() => setAuditionRole(null)}
+          onSubmitted={loadAll}
+        />
+      )}
     </div>
   );
 }

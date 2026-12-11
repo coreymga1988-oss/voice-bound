@@ -1,18 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Clock, Users, Mic, ExternalLink, Loader2, Clapperboard, Radio } from 'lucide-react';
-import { collection, db, doc, getDoc, getDocs, handleFirestoreError, limit, OperationType, query } from '@/src/lib/db';
+import { ArrowLeft, Clock, Users, Mic, ExternalLink, Loader2, Clapperboard, Radio, Plus } from 'lucide-react';
+import { collection, db, doc, getDoc, getDocs, handleFirestoreError, limit, OperationType, query, where } from '@/src/lib/db';
 import { useAuth } from '@/src/lib/AuthContext';
 import { formatRelativeTime, formatShortDateET, toJsDate } from '@/src/lib/dateUtils';
 import RoleCard from '@/src/components/projects/RoleCard';
 import AuditionModal from '@/src/components/projects/AuditionModal';
-import type { Project, Role } from '@/src/types/models';
+import type { Audition, Project, Role } from '@/src/types/models';
 
 export default function ProjectDetail() {
   const { id = '' } = useParams();
   const { isAuthenticated, profile, isAdmin, openAuthModal } = useAuth();
   const [project, setProject] = useState<Project | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
+  const [myAuditions, setMyAuditions] = useState<Audition[]>([]);
   const [loading, setLoading] = useState(true);
   const [auditionRole, setAuditionRole] = useState<Role | null>(null);
 
@@ -20,9 +21,19 @@ export default function ProjectDetail() {
     if (!id) return;
     setLoading(true);
     try {
-      const [projSnap, rolesSnap] = await Promise.all([
+      const [projSnap, rolesSnap, myAudsSnap] = await Promise.all([
         getDoc(doc(db, 'projects', id)),
         getDocs(query(collection(db, 'projects', id, 'roles'), limit(50))),
+        profile?.uid
+          ? getDocs(
+              query(
+                collection(db, 'auditions'),
+                where('projectId', '==', id),
+                where('applicantUid', '==', profile.uid),
+                limit(50)
+              )
+            ).catch(() => null)
+          : Promise.resolve(null),
       ]);
       if (projSnap.exists()) {
         setProject({ id: projSnap.id, ...(projSnap.data() as Omit<Project, 'id'>) });
@@ -30,12 +41,17 @@ export default function ProjectDetail() {
         setProject(null);
       }
       setRoles(rolesSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Role, 'id'>) })));
+      if (myAudsSnap) {
+        setMyAuditions(myAudsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Audition, 'id'>) })));
+      } else {
+        setMyAuditions([]);
+      }
     } catch (err) {
       handleFirestoreError(err, OperationType.GET, `projects/${id}`);
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, profile?.uid]);
 
   useEffect(() => {
     loadData();
@@ -132,23 +148,47 @@ export default function ProjectDetail() {
           </div>
 
           <div>
-            <h2 className="font-display text-2xl tracking-wide mb-4 tabular-nums">
-              Casting Roles ({roles.filter((r) => r.status === 'open').length} Open)
-            </h2>
+            <div className="flex items-center justify-between gap-4 mb-4">
+              <h2 className="font-display text-2xl tracking-wide tabular-nums">
+                Casting Roles ({roles.filter((r) => r.status === 'open').length} Open)
+              </h2>
+              {isOwner && (
+                <Link
+                  to={`/producer/${project.id}?tab=roles`}
+                  className="inline-flex items-center gap-1.5 text-xs font-tech uppercase tracking-wider text-primary hover:underline"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Manage Roles
+                </Link>
+              )}
+            </div>
             {roles.length === 0 ? (
-              <div className="neon-card p-6 text-sm text-muted-foreground">No casting roles posted yet.</div>
+              <div className="neon-card p-6 space-y-3 text-sm text-muted-foreground">
+                <p>No casting roles posted yet.</p>
+                {isOwner && (
+                  <Link
+                    to={`/producer/${project.id}?tab=roles`}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-tech text-xs font-bold uppercase tracking-wider"
+                  >
+                    <Plus className="w-4 h-4" /> Add Casting Roles
+                  </Link>
+                )}
+              </div>
             ) : (
               <div className="space-y-4">
-                {roles.map((role) => (
-                  <RoleCard
-                    key={role.id}
-                    role={role}
-                    isOwner={isOwner}
-                    isSignedIn={isAuthenticated}
-                    onAudition={() => setAuditionRole(role)}
-                    onSignIn={openAuthModal}
-                  />
-                ))}
+                {roles.map((role) => {
+                  const myAudition = myAuditions.find((a) => a.roleId === role.id);
+                  return (
+                    <RoleCard
+                      key={role.id}
+                      role={role}
+                      isOwner={isOwner}
+                      isSignedIn={isAuthenticated}
+                      myAudition={myAudition}
+                      onAudition={() => setAuditionRole(role)}
+                      onSignIn={openAuthModal}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>

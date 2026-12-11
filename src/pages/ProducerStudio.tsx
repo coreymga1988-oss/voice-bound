@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Plus,
@@ -11,6 +11,7 @@ import {
   Loader2,
   Star,
   CheckCircle2,
+  UserPlus,
 } from 'lucide-react';
 import {
   addDoc,
@@ -21,6 +22,7 @@ import {
   getDoc,
   getDocs,
   handleFirestoreError,
+  increment,
   limit,
   OperationType,
   orderBy,
@@ -33,13 +35,36 @@ import { toast } from 'sonner';
 import { useAuth } from '@/src/lib/AuthContext';
 import { createNotification } from '@/src/lib/notifyUtils';
 import { clampStr } from '@/src/lib/validation';
-import type { Audition, AuditionStatus, Episode, EpisodeStatus, Project, ProjectStatus, Role } from '@/src/types/models';
+import type {
+  Audition,
+  AuditionStatus,
+  Episode,
+  EpisodeStatus,
+  PaymentType,
+  Project,
+  ProjectStatus,
+  Role,
+  RoleType,
+} from '@/src/types/models';
 
 const AUDITION_STATUSES: AuditionStatus[] = ['pending', 'reviewed', 'shortlisted', 'cast', 'rejected'];
 const EPISODE_STATUSES: EpisodeStatus[] = ['planned', 'casting', 'recording', 'editing', 'mixing', 'complete', 'released'];
+const ROLE_TYPES: { value: RoleType; label: string }[] = [
+  { value: 'voice_actor', label: 'Voice Actor' },
+  { value: 'singer', label: 'Singer' },
+  { value: 'audio_engineer', label: 'Audio Engineer' },
+  { value: 'animator', label: 'Animator' },
+  { value: 'video_editor', label: 'Video Editor' },
+  { value: 'writer', label: 'Writer' },
+  { value: 'musician', label: 'Musician' },
+  { value: 'director', label: 'Director' },
+  { value: 'producer', label: 'Producer' },
+  { value: 'other', label: 'Other' },
+];
 
 export default function ProducerStudio() {
   const { id: projectId = '' } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { profile, isAdmin, authReady } = useAuth();
 
@@ -49,11 +74,28 @@ export default function ProducerStudio() {
   const [auditions, setAuditions] = useState<Audition[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'episodes' | 'auditions' | 'cast'>('overview');
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<'overview' | 'roles' | 'episodes' | 'auditions' | 'cast'>(
+    initialTab === 'roles' || initialTab === 'episodes' || initialTab === 'auditions' || initialTab === 'cast'
+      ? initialTab
+      : 'overview'
+  );
   const [selectedRoleId, setSelectedRoleId] = useState<string>('all');
   const [addingEpisode, setAddingEpisode] = useState(false);
   const [epTitle, setEpTitle] = useState('');
   const [epNumber, setEpNumber] = useState(1);
+
+  // Add role form state
+  const [addingRole, setAddingRole] = useState(false);
+  const [roleName, setRoleName] = useState('');
+  const [roleType, setRoleType] = useState<RoleType>('voice_actor');
+  const [roleDesc, setRoleDesc] = useState('');
+  const [roleLines, setRoleLines] = useState('');
+  const [roleGender, setRoleGender] = useState<'any' | 'male' | 'female' | 'non_binary'>('any');
+  const [roleAge, setRoleAge] = useState('');
+  const [rolePaymentType, setRolePaymentType] = useState<PaymentType>('paid');
+  const [rolePaymentAmount, setRolePaymentAmount] = useState('');
+  const [savingRole, setSavingRole] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!projectId || !profile) return;
@@ -245,6 +287,98 @@ export default function ProducerStudio() {
     }
   };
 
+  const addCastingRole = async () => {
+    if (!project || !roleName.trim()) {
+      toast.error('Enter a character or role name.');
+      return;
+    }
+    setSavingRole(true);
+    try {
+      const payload = {
+        projectId: project.id,
+        name: clampStr(roleName, 100),
+        description: clampStr(roleDesc, 2000),
+        roleType,
+        genderPreference: roleGender,
+        ageRange: clampStr(roleAge, 80),
+        paymentType: rolePaymentType,
+        paymentAmount: clampStr(rolePaymentAmount, 120),
+        auditionLines: clampStr(roleLines, 4000),
+        roleImage: '',
+        status: 'open' as const,
+        castUid: '',
+        castUserName: '',
+        submissionsCount: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      const ref = await addDoc(collection(db, 'projects', project.id, 'roles'), payload);
+      await updateDoc(doc(db, 'projects', project.id), {
+        rolesCount: increment(1),
+        updatedAt: serverTimestamp(),
+      });
+      setRoles((prev) => [
+        ...prev,
+        {
+          id: ref.id,
+          projectId: project.id,
+          name: payload.name,
+          description: payload.description,
+          roleType: payload.roleType,
+          genderPreference: payload.genderPreference,
+          ageRange: payload.ageRange,
+          paymentType: payload.paymentType,
+          paymentAmount: payload.paymentAmount,
+          auditionLines: payload.auditionLines,
+          roleImage: '',
+          status: 'open',
+          submissionsCount: 0,
+        },
+      ]);
+      setRoleName('');
+      setRoleDesc('');
+      setRoleLines('');
+      setRoleAge('');
+      setRolePaymentAmount('');
+      setAddingRole(false);
+      toast.success('Casting role added');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `projects/${project.id}/roles`);
+    } finally {
+      setSavingRole(false);
+    }
+  };
+
+  const updateRoleStatus = async (roleId: string, nextStatus: Role['status']) => {
+    if (!project) return;
+    try {
+      await updateDoc(doc(db, 'projects', project.id, 'roles', roleId), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+      setRoles((prev) => prev.map((r) => (r.id === roleId ? { ...r, status: nextStatus } : r)));
+      toast.success(`Role marked ${nextStatus}`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `projects/${project.id}/roles/${roleId}`);
+    }
+  };
+
+  const deleteRole = async (roleId: string) => {
+    if (!project) return;
+    try {
+      await deleteDoc(doc(db, 'projects', project.id, 'roles', roleId));
+      const nextCount = Math.max(0, roles.length - 1);
+      await updateDoc(doc(db, 'projects', project.id), {
+        rolesCount: nextCount,
+        updatedAt: serverTimestamp(),
+      });
+      setRoles((prev) => prev.filter((r) => r.id !== roleId));
+      toast.success('Role deleted');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `projects/${project.id}/roles/${roleId}`);
+    }
+  };
+
   if (loading || !project) {
     return (
       <div className="flex items-center justify-center py-32">
@@ -319,13 +453,18 @@ export default function ProducerStudio() {
       <div className="flex gap-1 p-1 rounded-xl bg-secondary/60 border border-border mb-6 overflow-x-auto">
         {[
           { id: 'overview', label: 'Overview', icon: BarChart3 },
+          { id: 'roles', label: `Roles (${roles.length})`, icon: UserPlus },
           { id: 'episodes', label: `Episodes (${episodes.length})`, icon: Film },
           { id: 'auditions', label: `Auditions (${auditions.length})`, icon: Mic },
           { id: 'cast', label: `Cast (${castRoles.length})`, icon: Users },
         ].map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id as typeof activeTab)}
+            onClick={() => {
+              const next = tab.id as typeof activeTab;
+              setActiveTab(next);
+              setSearchParams(next === 'overview' ? {} : { tab: next });
+            }}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
               activeTab === tab.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
             }`}
@@ -359,6 +498,179 @@ export default function ProducerStudio() {
             <p className="text-xs text-muted-foreground">Episodes Tracked</p>
             <p className="font-display text-4xl mt-1">{episodes.length}</p>
           </div>
+        </div>
+      )}
+
+      {/* Casting Roles */}
+      {activeTab === 'roles' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-2xl tracking-wide">Casting Roles ({roles.length})</h2>
+            <button
+              onClick={() => setAddingRole((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
+            >
+              <Plus className="w-4 h-4" /> Add Casting Role
+            </button>
+          </div>
+
+          {(addingRole || roles.length === 0) && (
+            <div className="neon-card p-5 space-y-4">
+              <h3 className="font-tech text-xs uppercase tracking-widest text-primary">New Open Role</h3>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">Role / Character Name *</label>
+                  <input
+                    value={roleName}
+                    onChange={(e) => setRoleName(e.target.value)}
+                    placeholder="e.g. Akira (Lead)"
+                    className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">Role Type</label>
+                  <select
+                    value={roleType}
+                    onChange={(e) => setRoleType(e.target.value as RoleType)}
+                    className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-sm"
+                  >
+                    {ROLE_TYPES.map((rt) => (
+                      <option key={rt.value} value={rt.value}>{rt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">Character / Role Description</label>
+                <textarea
+                  rows={2}
+                  value={roleDesc}
+                  onChange={(e) => setRoleDesc(e.target.value)}
+                  placeholder="Vocal tone, personality, and expectations..."
+                  className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-sm resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">Audition Lines</label>
+                <textarea
+                  rows={3}
+                  value={roleLines}
+                  onChange={(e) => setRoleLines(e.target.value)}
+                  placeholder="Sample lines actors should record..."
+                  className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-sm resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">Gender</label>
+                  <select
+                    value={roleGender}
+                    onChange={(e) => setRoleGender(e.target.value as 'any' | 'male' | 'female' | 'non_binary')}
+                    className="w-full px-2.5 py-2 rounded-lg bg-secondary border border-border text-xs"
+                  >
+                    <option value="any">Any</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="non_binary">Non-Binary</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">Age Range</label>
+                  <input
+                    value={roleAge}
+                    onChange={(e) => setRoleAge(e.target.value)}
+                    placeholder="e.g. 20s"
+                    className="w-full px-2.5 py-2 rounded-lg bg-secondary border border-border text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">Pay Type</label>
+                  <select
+                    value={rolePaymentType}
+                    onChange={(e) => setRolePaymentType(e.target.value as PaymentType)}
+                    className="w-full px-2.5 py-2 rounded-lg bg-secondary border border-border text-xs"
+                  >
+                    <option value="paid">Paid</option>
+                    <option value="unpaid">Unpaid</option>
+                    <option value="deferred">Deferred</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">Rate</label>
+                  <input
+                    value={rolePaymentAmount}
+                    onChange={(e) => setRolePaymentAmount(e.target.value)}
+                    placeholder="$150 flat"
+                    className="w-full px-2.5 py-2 rounded-lg bg-secondary border border-border text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                {roles.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAddingRole(false)}
+                    className="px-4 py-2 rounded-lg border border-border text-xs"
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={addCastingRole}
+                  disabled={savingRole}
+                  className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+                >
+                  {savingRole ? 'Saving...' : 'Save Role'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {roles.length > 0 && (
+            <div className="space-y-3">
+              {roles.map((r) => (
+                <div key={r.id} className="neon-card p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold text-base">{r.name}</h3>
+                      <p className="text-xs text-muted-foreground capitalize">
+                        {r.roleType.replace(/_/g, ' ')} · {r.submissionsCount || 0} auditions
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={r.status}
+                        onChange={(e) => updateRoleStatus(r.id, e.target.value as Role['status'])}
+                        className="px-3 py-1.5 rounded-lg bg-secondary border border-border text-xs capitalize"
+                      >
+                        <option value="open">Open</option>
+                        <option value="closed">Closed</option>
+                        <option value="cast">Cast</option>
+                      </select>
+                      <button
+                        onClick={() => deleteRole(r.id)}
+                        className="p-2 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        title="Delete role"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  {r.description && <p className="text-xs text-muted-foreground">{r.description}</p>}
+                  {r.auditionLines && (
+                    <div className="p-3 rounded-lg bg-secondary/60 border border-border text-xs whitespace-pre-wrap">
+                      {r.auditionLines}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

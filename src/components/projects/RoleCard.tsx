@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Mic, DollarSign, CheckCircle2 } from 'lucide-react';
-import type { Role } from '@/src/types/models';
+import type { Audition, Role } from '@/src/types/models';
 
 export default function RoleCard({
   role,
-  isOwner,
   isSignedIn,
+  myAudition,
   onAudition,
   onSignIn,
 }: {
   role: Role;
-  isOwner: boolean;
+  isOwner?: boolean;
   isSignedIn: boolean;
+  myAudition?: Audition;
   onAudition: () => void;
   onSignIn: () => void;
 }) {
@@ -94,13 +95,32 @@ export default function RoleCard({
             </div>
           )}
 
-          {role.status === 'open' && !isOwner && (
+          {myAudition && (
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-primary/10 border border-primary/30 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-primary font-medium">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                Audition submitted ({myAudition.status})
+              </span>
+              {myAudition.audioUrl && (
+                <a
+                  href={myAudition.audioUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-foreground hover:text-primary underline"
+                >
+                  Listen
+                </a>
+              )}
+            </div>
+          )}
+
+          {role.status === 'open' && (
             isSignedIn ? (
               <button
                 onClick={onAudition}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground font-tech text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
               >
-                <Mic className="w-4 h-4" /> Submit Audition
+                <Mic className="w-4 h-4" /> {myAudition ? 'Submit Another Take' : 'Submit Audition'}
               </button>
             ) : (
               <button

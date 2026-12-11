@@ -580,6 +580,20 @@ async function assertWriteAllowed(
     case 'auditions': {
       if (op === 'add' || (op === 'set' && !existing)) {
         if (data.applicantUid !== user.uid) throw new HttpError(403, 'Applicant mismatch');
+        const pid = String(data.projectId || '');
+        const rid = String(data.roleId || '');
+        if (!pid || !rid) throw new HttpError(400, 'Project and role are required');
+        const projRow = await db.execute({ sql: 'SELECT owner_uid FROM projects WHERE id = ?', args: [pid] });
+        if (projRow.rows.length === 0) throw new HttpError(404, 'Project not found');
+        data.projectOwnerUid = String(projRow.rows[0].owner_uid);
+        const roleRow = await db.execute({
+          sql: 'SELECT status FROM roles WHERE id = ? AND project_id = ?',
+          args: [rid, pid],
+        });
+        if (roleRow.rows.length === 0) throw new HttpError(404, 'Casting role not found');
+        if (String(roleRow.rows[0].status) !== 'open') {
+          throw new HttpError(400, 'This casting role is no longer open for auditions');
+        }
         return;
       }
       if (!existing) throw new HttpError(404, 'Audition not found');
@@ -666,11 +680,13 @@ async function executeMutation(user: SessionUser, item: MutateItem, nowIso: stri
   const { specKey, spec, parentId, docId } = resolveCollectionPath(item.segments);
   const data = item.data && typeof item.data === 'object' ? { ...item.data } : {};
 
-  if (parentId && specKey.startsWith('projects.') && !data.projectId) {
-    data.projectId = parentId;
-  }
-  if (parentId && specKey === 'announcements.comments' && !data.announcementId) {
-    data.announcementId = parentId;
+  if (item.op === 'add' || item.op === 'set') {
+    if (parentId && specKey.startsWith('projects.') && !data.projectId) {
+      data.projectId = parentId;
+    }
+    if (parentId && specKey === 'announcements.comments' && !data.announcementId) {
+      data.announcementId = parentId;
+    }
   }
 
   let existing: Record<string, unknown> | null = null;

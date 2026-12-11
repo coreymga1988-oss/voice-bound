@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { X, Upload, Mic, Loader2, Link2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { X, Upload, Mic, Loader2, Link2, Trash2 } from 'lucide-react';
 import { collection, db, doc, handleFirestoreError, increment, OperationType, serverTimestamp, writeBatch } from '@/src/lib/db';
 import { toast } from 'sonner';
 import { uploadFile, formatFileSize } from '@/src/lib/upload';
@@ -21,18 +21,41 @@ export default function AuditionModal({
   onSubmitted: () => void;
 }) {
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [audioLink, setAudioLink] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [note, setNote] = useState('');
   const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    if (!audioFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(audioFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [audioFile]);
+
+  const handleFileChange = (file: File | null) => {
+    if (!file) {
+      setAudioFile(null);
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error('Audio file exceeds the 50 MB upload limit.');
+      return;
+    }
+    setAudioFile(file);
+  };
 
   const handleSubmit = async () => {
     if (!audioFile && !audioLink.trim()) {
       toast.error('Upload an audio file or paste a direct audio link.');
       return;
     }
-    if (audioLink.trim() && !isValidHttpUrl(audioLink.trim())) {
-      toast.error('Please enter a valid audio URL.');
+    if (!audioFile && audioLink.trim() && !isValidHttpUrl(audioLink.trim())) {
+      toast.error('Please enter a valid audio URL (starting with http:// or https://).');
       return;
     }
     if (videoUrl.trim() && !isValidHttpUrl(videoUrl.trim())) {
@@ -135,8 +158,19 @@ export default function AuditionModal({
           </div>
         )}
 
-        <div>
-          <label className="text-xs font-medium text-muted-foreground block mb-2">Upload Audio Recording *</label>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-medium text-muted-foreground">Upload Audio Recording *</label>
+            {audioFile && (
+              <button
+                type="button"
+                onClick={() => handleFileChange(null)}
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Remove file
+              </button>
+            )}
+          </div>
           <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-border rounded-xl cursor-pointer hover:border-primary/60 transition-colors">
             {audioFile ? (
               <div className="text-center">
@@ -148,16 +182,19 @@ export default function AuditionModal({
               <div className="text-center">
                 <Upload className="w-7 h-7 text-muted-foreground mx-auto mb-2" />
                 <p className="text-sm text-foreground">Click to select audio file</p>
-                <p className="text-xs text-muted-foreground mt-1">MP3, WAV, OGG, M4A (max 50 MB)</p>
+                <p className="text-xs text-muted-foreground mt-1">MP3, WAV, OGG, M4A, WEBM (max 50 MB)</p>
               </div>
             )}
             <input
               type="file"
-              accept="audio/*"
+              accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm"
               className="hidden"
-              onChange={(e) => setAudioFile(e.target.files?.[0] || null)}
+              onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
             />
           </label>
+          {previewUrl && (
+            <audio controls src={previewUrl} className="w-full h-9" />
+          )}
         </div>
 
         <div>
@@ -168,7 +205,8 @@ export default function AuditionModal({
             value={audioLink}
             onChange={(e) => setAudioLink(e.target.value)}
             placeholder="https://..."
-            className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary"
+            disabled={Boolean(audioFile)}
+            className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
           />
         </div>
 
