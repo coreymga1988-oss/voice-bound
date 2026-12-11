@@ -1,0 +1,6 @@
+{
+  "name": "Press Play Voice Studio",
+  "description": "Voice acting casting marketplace, producer pipeline, and production studio hub for Press Play International Media.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

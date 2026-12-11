@@ -1,0 +1,141 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-display: "Bebas Neue", sans-serif;
+  --font-tech: "Orbitron", monospace;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+}
+
+@layer base {
+  :root,
+  .dark {
+    --background: 240 23% 3%;
+    --foreground: 48 23% 95%;
+    --muted: 240 15% 10%;
+    --muted-foreground: 246 13% 75%;
+    --popover: 240 17% 7%;
+    --popover-foreground: 48 23% 95%;
+    --border: 144 35% 16%;
+    --input: 144 30% 18%;
+    --card: 240 17% 7%;
+    --card-foreground: 48 23% 95%;
+    --primary: 144 72% 51%;
+    --primary-foreground: 240 23% 3%;
+    --secondary: 240 14% 11%;
+    --secondary-foreground: 48 23% 95%;
+    --accent: 104 100% 69%;
+    --accent-foreground: 240 23% 3%;
+    --destructive: 352 85% 58%;
+    --destructive-foreground: 48 23% 95%;
+    --ring: 144 72% 51%;
+    --radius: 0.6rem;
+    --shadow-glow: 0 0 24px hsl(144 72% 51% / 0.25);
+  }
+
+  * {
+    border-color: hsl(var(--border));
+  }
+
+  html {
+    overflow-x: clip;
+    max-width: 100%;
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    max-width: 100%;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 70% 0%, hsl(144 72% 51% / 0.07), transparent 70%),
+      radial-gradient(ellipse 50% 60% at 0% 100%, hsl(104 100% 69% / 0.04), transparent 60%);
+    background-attachment: fixed;
+  }
+}
+
+@layer components {
+  .font-display {
+    font-family: "Bebas Neue", sans-serif;
+    letter-spacing: 0.02em;
+  }
+
+  .font-tech {
+    font-family: "Orbitron", sans-serif;
+  }
+
+  .eyebrow {
+    font-family: "Orbitron", sans-serif;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.28em;
+    color: hsl(var(--primary));
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .eyebrow::before {
+    content: "";
+    display: block;
+    height: 1px;
+    width: 2rem;
+    background-color: hsl(var(--primary));
+  }
+
+  .neon-card {
+    border-radius: 0.75rem;
+    border: 1px solid hsl(var(--border));
+    background-color: hsl(var(--card) / 0.85);
+    backdrop-filter: blur(12px);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  .neon-card:hover {
+    border-color: hsl(var(--primary) / 0.5);
+    box-shadow: var(--shadow-glow);
+  }
+
+  .grid-bg {
+    background-image:
+      linear-gradient(hsl(144 72% 51% / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(144 72% 51% / 0.05) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse 80% 80% at 60% 40%, black 0%, transparent 70%);
+  }
+
+  .text-gradient {
+    background: linear-gradient(135deg, hsl(144 72% 51%), hsl(104 100% 69%));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
