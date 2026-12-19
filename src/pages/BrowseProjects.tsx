@@ -1,20 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, Plus, Sparkles } from 'lucide-react';
+import { Loader2, Plus } from 'lucide-react';
 import { collection, db, getDocs, handleFirestoreError, limit, OperationType, orderBy, query } from '@/src/lib/db';
-import { toast } from 'sonner';
 import { useAuth } from '@/src/lib/AuthContext';
-import { seedSampleProjects } from '@/src/lib/seedProjects';
 import ProjectCard from '@/src/components/projects/ProjectCard';
 import ProjectFilters, { type ProjectFilterState } from '@/src/components/projects/ProjectFilters';
 import type { Project, RoleType } from '@/src/types/models';
 
 export default function BrowseProjects() {
-  const { isAuthenticated, profile } = useAuth();
+  const { isAuthenticated } = useAuth();
   const [projects, setProjects] = useState<Project[]>([]);
   const [roleTypesByProject, setRoleTypesByProject] = useState<Record<string, RoleType[]>>({});
   const [loading, setLoading] = useState(true);
-  const [seeding, setSeeding] = useState(false);
   const [filters, setFilters] = useState<ProjectFilterState>({
     search: '',
     roleTypes: [],
@@ -54,24 +51,6 @@ export default function BrowseProjects() {
   useEffect(() => {
     loadProjects();
   }, [loadProjects]);
-
-  const handleSeedSamples = async () => {
-    if (!profile) return;
-    setSeeding(true);
-    try {
-      const seeded = await seedSampleProjects(profile.uid, profile.displayName);
-      if (seeded) {
-        toast.success('Sample casting calls loaded!');
-        await loadProjects();
-      } else {
-        toast.info('Sample casting calls are already loaded.');
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to load sample projects');
-    } finally {
-      setSeeding(false);
-    }
-  };
 
   const filtered = projects.filter((p) => {
     if (filters.search) {
@@ -136,16 +115,6 @@ export default function BrowseProjects() {
           ) : filtered.length === 0 ? (
             <div className="neon-card p-10 text-center space-y-4">
               <p className="text-muted-foreground">No casting calls match your current filters.</p>
-              {projects.length === 0 && isAuthenticated && (
-                <button
-                  onClick={handleSeedSamples}
-                  disabled={seeding}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-primary/50 text-primary text-xs font-tech uppercase tracking-wider hover:bg-primary/10 transition-colors"
-                >
-                  {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  Load Sample Casting Calls
-                </button>
-              )}
             </div>
           ) : (
             <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
