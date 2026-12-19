@@ -1,21 +1,24 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Clock, Users, Mic, ExternalLink, Loader2, Clapperboard, Radio, Plus } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Clock, Users, Mic, ExternalLink, Loader2, Clapperboard, Radio, Plus, Trash2 } from 'lucide-react';
 import { collection, db, doc, getDoc, getDocs, handleFirestoreError, limit, OperationType, query, where } from '@/src/lib/db';
 import { useAuth } from '@/src/lib/AuthContext';
 import { formatRelativeTime, formatShortDateET, toJsDate } from '@/src/lib/dateUtils';
 import RoleCard from '@/src/components/projects/RoleCard';
 import AuditionModal from '@/src/components/projects/AuditionModal';
+import DeleteProjectDialog from '@/src/components/projects/DeleteProjectDialog';
 import type { Audition, Project, Role } from '@/src/types/models';
 
 export default function ProjectDetail() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const { isAuthenticated, profile, isAdmin, openAuthModal } = useAuth();
   const [project, setProject] = useState<Project | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [myAuditions, setMyAuditions] = useState<Audition[]>([]);
   const [loading, setLoading] = useState(true);
   const [auditionRole, setAuditionRole] = useState<Role | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!id) return;
@@ -133,6 +136,15 @@ export default function ProjectDetail() {
               >
                 <Radio className="w-4 h-4" /> Voice Studio
               </Link>
+            )}
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => setDeleteDialogOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-destructive/50 bg-card/80 text-destructive font-tech text-xs uppercase tracking-wider hover:bg-destructive/15 whitespace-nowrap"
+              >
+                <Trash2 className="w-4 h-4" /> Delete
+              </button>
             )}
           </div>
         </div>
@@ -267,6 +279,11 @@ export default function ProjectDetail() {
           onSubmitted={loadData}
         />
       )}
+      <DeleteProjectDialog
+        project={deleteDialogOpen ? { id: project.id, title: project.title } : null}
+        onClose={() => setDeleteDialogOpen(false)}
+        onDeleted={() => navigate('/projects')}
+      />
     </div>
   );
 }

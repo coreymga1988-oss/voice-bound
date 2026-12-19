@@ -16,7 +16,6 @@ import {
   addDoc,
   collection,
   db,
-  deleteDoc,
   doc,
   getDocs,
   handleFirestoreError,
@@ -32,6 +31,7 @@ import { useAuth } from '@/src/lib/AuthContext';
 import { formatShortDateET, isDeadlinePast } from '@/src/lib/dateUtils';
 import { uploadFile } from '@/src/lib/upload';
 import { clampStr } from '@/src/lib/validation';
+import DeleteProjectDialog from '@/src/components/projects/DeleteProjectDialog';
 import type { Project, ProjectStatus } from '@/src/types/models';
 
 const STUDIO_STATUS_LABELS: Record<string, string> = {
@@ -60,6 +60,7 @@ export default function StudioProjects() {
   const [googleFormUrl, setGoogleFormUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [projectToDelete, setProjectToDelete] = useState<{ id: string; title: string } | null>(null);
 
   const loadProjects = useCallback(async () => {
     setLoading(true);
@@ -170,14 +171,8 @@ export default function StudioProjects() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    try {
-      await deleteDoc(doc(db, 'projects', id));
-      setProjects((prev) => prev.filter((p) => p.id !== id));
-      toast.success('Project deleted');
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `projects/${id}`);
-    }
+  const handleDelete = (proj: Project) => {
+    setProjectToDelete({ id: proj.id, title: proj.title });
   };
 
   const displayed =
@@ -289,7 +284,7 @@ export default function StudioProjects() {
                             <button onClick={() => openEdit(proj)} className="p-1 hover:text-primary" title="Edit">
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
-                            <button onClick={() => handleDelete(proj.id)} className="p-1 hover:text-destructive" title="Delete">
+                            <button onClick={() => handleDelete(proj)} className="p-1 hover:text-destructive" title="Delete">
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </>
@@ -414,6 +409,12 @@ export default function StudioProjects() {
           </div>
         </div>
       )}
+
+      <DeleteProjectDialog
+        project={projectToDelete}
+        onClose={() => setProjectToDelete(null)}
+        onDeleted={(deletedId) => setProjects((prev) => prev.filter((p) => p.id !== deletedId))}
+      />
     </div>
   );
 }

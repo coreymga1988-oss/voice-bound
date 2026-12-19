@@ -35,6 +35,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/src/lib/AuthContext';
 import { createNotification } from '@/src/lib/notifyUtils';
 import { clampStr } from '@/src/lib/validation';
+import DeleteProjectDialog from '@/src/components/projects/DeleteProjectDialog';
 import type {
   Audition,
   AuditionStatus,
@@ -96,6 +97,7 @@ export default function ProducerStudio() {
   const [rolePaymentType, setRolePaymentType] = useState<PaymentType>('paid');
   const [rolePaymentAmount, setRolePaymentAmount] = useState('');
   const [savingRole, setSavingRole] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!projectId || !profile) return;
@@ -446,6 +448,14 @@ export default function ProducerStudio() {
           >
             Voice Studio View
           </Link>
+          <button
+            type="button"
+            onClick={() => setDeleteDialogOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-destructive/40 text-destructive text-xs font-medium hover:bg-destructive/10 transition-colors"
+            title="Delete production"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> Delete
+          </button>
         </div>
       </div>
 
@@ -905,6 +915,11 @@ export default function ProducerStudio() {
           )}
         </div>
       )}
+      <DeleteProjectDialog
+        project={deleteDialogOpen ? { id: project.id, title: project.title } : null}
+        onClose={() => setDeleteDialogOpen(false)}
+        onDeleted={() => navigate('/dashboard')}
+      />
     </div>
   );
 }

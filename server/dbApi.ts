@@ -707,6 +707,27 @@ async function executeMutation(user: SessionUser, item: MutateItem, nowIso: stri
       await db.execute({ sql: "UPDATE users SET role = 'member' WHERE uid = ? AND role = 'admin'", args: [docId] });
       await db.execute({ sql: "UPDATE public_profiles SET role = 'member' WHERE uid = ? AND role = 'admin'", args: [docId] });
     }
+    if (specKey === 'projects') {
+      if (!existing) throw new HttpError(404, 'Project not found');
+      const ownerUid = typeof existing.ownerUid === 'string' ? existing.ownerUid : '';
+      const batchStmts = [
+        { sql: 'DELETE FROM roles WHERE project_id = ?', args: [docId] },
+        { sql: 'DELETE FROM episodes WHERE project_id = ?', args: [docId] },
+        { sql: 'DELETE FROM materials WHERE project_id = ?', args: [docId] },
+        { sql: 'DELETE FROM cast_roles WHERE project_id = ?', args: [docId] },
+        { sql: 'DELETE FROM line_submissions WHERE project_id = ?', args: [docId] },
+        { sql: 'DELETE FROM auditions WHERE project_id = ?', args: [docId] },
+        { sql: 'DELETE FROM projects WHERE id = ?', args: [docId] },
+      ];
+      if (ownerUid) {
+        batchStmts.push({
+          sql: 'UPDATE public_profiles SET projects_count = MAX(0, COALESCE(projects_count, 0) - 1), updated_at = ? WHERE uid = ?',
+          args: [nowIso, ownerUid],
+        });
+      }
+      await db.batch(batchStmts, 'write');
+      return { id: docId };
+    }
     const args: (string | number)[] = [docId];
     let sql = `DELETE FROM ${spec.table} WHERE ${idCol} = ?`;
     if (spec.parentCol && parentId) {

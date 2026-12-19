@@ -38,6 +38,7 @@ import { useAuth } from '@/src/lib/AuthContext';
 import { formatRelativeTime } from '@/src/lib/dateUtils';
 import { clampStr } from '@/src/lib/validation';
 import DeleteAccountDialog from '@/src/components/studio/DeleteAccountDialog';
+import DeleteProjectDialog from '@/src/components/projects/DeleteProjectDialog';
 import type { Audition, Project } from '@/src/types/models';
 
 type DashboardTab = 'overview' | 'account';
@@ -80,6 +81,7 @@ export default function Dashboard() {
   const [savingPassword, setSavingPassword] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [projectToDelete, setProjectToDelete] = useState<{ id: string; title: string } | null>(null);
 
   useEffect(() => {
     if (emailCooldown <= 0) return;
@@ -440,6 +442,15 @@ export default function Dashboard() {
                         >
                           <Clapperboard className="w-3.5 h-3.5" /> Producer Studio
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => setProjectToDelete({ id: proj.id, title: proj.title })}
+                          className="px-2.5 py-1.5 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 transition-colors inline-flex items-center justify-center"
+                          aria-label={`Delete ${proj.title}`}
+                          title="Delete production"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -740,6 +751,14 @@ export default function Dashboard() {
       )}
 
       <DeleteAccountDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} />
+      <DeleteProjectDialog
+        project={projectToDelete}
+        onClose={() => setProjectToDelete(null)}
+        onDeleted={(deletedId) => {
+          setMyProjects((prev) => prev.filter((p) => p.id !== deletedId));
+          setMyAuditions((prev) => prev.filter((a) => a.projectId !== deletedId));
+        }}
+      />
     </div>
   );
 }
